@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased — breaking changes
+## 3.5.0 — 2026-12-14
+
+This release aligns its version number with EasySMS 3.5.0 and includes breaking changes. Review the upgrade guide before updating.
 
 ### Requirements
 
