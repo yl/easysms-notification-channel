@@ -9,33 +9,38 @@
 
 namespace Leonis\Notifications\EasySms\Channels;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Notification;
-use Leonis\Notifications\EasySms\Exceptions\CouldNotSendNotification;
+use Overtrue\EasySms\Contracts\PhoneNumberInterface;
+use Overtrue\EasySms\EasySms;
 
 class EasySmsChannel
 {
-    /**
-     * Send the given notification.
-     *
-     * @param $notifiable
-     * @param Notification $notification
-     */
-    public function send($notifiable, Notification $notification)
+    public function __construct(protected readonly EasySms $easySms)
     {
-        if ($notifiable instanceof Model) {
-            $to = $notifiable->routeNotificationForEasySms($notification);
-        } elseif ($notifiable instanceof AnonymousNotifiable) {
-            $to = $notifiable->routes[__CLASS__];
+    }
+
+    /**
+     * Send the notification and return the gateway response for NotificationSent.
+     */
+    public function send(object $notifiable, Notification $notification): ?array
+    {
+        $to = $notifiable->routeNotificationFor('easySms', $notification);
+
+        // Preserve the class-name route used by earlier versions of this package.
+        if ($to === null && $notifiable instanceof AnonymousNotifiable) {
+            $to = $notifiable->routeNotificationFor(self::class);
         }
 
-        $message = $notification->toEasySms($notifiable);
-
-        try {
-            app()->make('easysms')->send($to, $message);
-        } catch (\Exception $exception) {
-            throw CouldNotSendNotification::serviceRespondedWithAnError($exception);
+        if (! $to) {
+            return null;
         }
+
+        // EasySMS 3.5 accepts strings at its public send boundary.
+        if ($to instanceof PhoneNumberInterface) {
+            $to = $to->getUniversalNumber();
+        }
+
+        return $this->easySms->send($to, $notification->toEasySms($notifiable));
     }
 }
