@@ -13,33 +13,37 @@ use Illuminate\Support\Facades\Log;
 use Overtrue\EasySms\Contracts\MessageInterface;
 use Overtrue\EasySms\Contracts\PhoneNumberInterface;
 use Overtrue\EasySms\Gateways\Gateway;
+use Overtrue\EasySms\Exceptions\GatewayErrorException;
 use Overtrue\EasySms\Support\Config;
 
 class ErrorLogGateway extends Gateway
 {
     /**
      * Send a short message.
-     *
-     * @param \Overtrue\EasySms\Contracts\PhoneNumberInterface $to
-     * @param \Overtrue\EasySms\Contracts\MessageInterface     $message
-     * @param \Overtrue\EasySms\Support\Config                 $config
-     *
-     * @return array
      */
-    public function send(PhoneNumberInterface $to, MessageInterface $message, Config $config)
+    public function send(PhoneNumberInterface $to, MessageInterface $message, Config $config): array
     {
-        if (is_array($to)) {
-            $to = implode(',', $to);
-        }
-        $message = sprintf(
-            'to: %s | message: "%s"  | template: "%s" | data: %s',
-            $to,
-            $message->getContent($this),
-            $message->getTemplate($this),
-            json_encode($message->getData($this))
-        );
-        Log::channel($config->get('channel'))->error($message);
+        $number = $to->getUniversalNumber();
+        $context = [
+            'to' => str_repeat('*', max(0, strlen($number) - 4)).substr($number, -4),
+            'dry_run' => (bool) $config->get('dry_run', false),
+        ];
 
-        return [];
+        if ($config->get('log_sensitive', false)) {
+            $context += [
+                'content' => $message->getContent($this),
+                'template' => $message->getTemplate($this),
+                'data' => $message->getData($this),
+            ];
+            $context['to'] = $number;
+        }
+
+        Log::channel($config->get('channel'))->error('SMS logged; no message delivered.', $context);
+
+        if (! $context['dry_run']) {
+            throw new GatewayErrorException('The log gateway does not deliver SMS messages.', 0);
+        }
+
+        return ['dry_run' => true];
     }
 }

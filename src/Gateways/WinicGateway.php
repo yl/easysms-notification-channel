@@ -9,7 +9,6 @@
 
 namespace Leonis\Notifications\EasySms\Gateways;
 
-use Illuminate\Support\Str;
 use Overtrue\EasySms\Contracts\MessageInterface;
 use Overtrue\EasySms\Contracts\PhoneNumberInterface;
 use Overtrue\EasySms\Exceptions\GatewayErrorException;
@@ -21,35 +20,25 @@ class WinicGateway extends Gateway
 {
     use HasHttpRequest;
 
-    const ENDPOINT_URL = 'http://service.winic.org:8009/sys_port/gateway/index.asp';
-    const INTERNATIONAL_ENDPOINT_URL = 'http://service2.winic.org/service.asmx/SendInternationalMessages';
+    public const string ENDPOINT_URL = 'http://service.winic.org:8009/sys_port/gateway/index.asp';
+    public const string INTERNATIONAL_ENDPOINT_URL = 'http://service2.winic.org/service.asmx/SendInternationalMessages';
 
     /**
      * Send a short message.
      *
-     * @param \Overtrue\EasySms\Contracts\PhoneNumberInterface $to
-     * @param \Overtrue\EasySms\Contracts\MessageInterface     $message
-     * @param \Overtrue\EasySms\Support\Config                 $config
-     *
      * @throws \Overtrue\EasySms\Exceptions\GatewayErrorException
-     * @return array
      */
-    public function send(PhoneNumberInterface $to, MessageInterface $message, Config $config)
+    public function send(PhoneNumberInterface $to, MessageInterface $message, Config $config): array
     {
-        if ($to->getIDDCode() === 86) {
+        if ($to->inChineseMainland()) {
             return $this->mainlandChina($to, $message, $config);
-        } else {
-            return $this->international($to, $message, $config);
         }
+
+        return $this->international($to, $message, $config);
     }
 
     /**
-     * @param \Overtrue\EasySms\Contracts\PhoneNumberInterface $to
-     * @param \Overtrue\EasySms\Contracts\MessageInterface     $message
-     * @param \Overtrue\EasySms\Support\Config                 $config
-     *
      * @throws \Overtrue\EasySms\Exceptions\GatewayErrorException
-     * @return array
      */
     private function mainlandChina(PhoneNumberInterface $to, MessageInterface $message, Config $config): array
     {
@@ -57,28 +46,26 @@ class WinicGateway extends Gateway
             'id' => iconv('utf-8', 'gb2312', $config->get('id')),
             'pwd' => $config->get('pwd'),
             'to' => $to->getNumber(),
-            'content' => iconv('utf-8', 'gb2312', $message->getContent()),
+            'content' => iconv('utf-8', 'gb2312', $message->getContent($this)),
         ];
 
-        /** @var string $response */
         $response = $this->post(self::ENDPOINT_URL, $params);
 
-        $result = explode('/', $response);
+        if (! is_string($response) || ! preg_match('/^(-?\d{3})(?:\/[^\r\n]+)*$/D', trim($response))) {
+            throw new GatewayErrorException('Invalid Winic domestic response.', 0);
+        }
+
+        $result = explode('/', trim($response));
 
         if ('000' !== $result[0]) {
-            throw new GatewayErrorException($response, $result[0], $result);
+            throw new GatewayErrorException('Winic domestic request failed.', (int) $result[0], $result);
         }
 
         return $result;
     }
 
     /**
-     * @param \Overtrue\EasySms\Contracts\PhoneNumberInterface $to
-     * @param \Overtrue\EasySms\Contracts\MessageInterface     $message
-     * @param \Overtrue\EasySms\Support\Config                 $config
-     *
      * @throws \Overtrue\EasySms\Exceptions\GatewayErrorException
-     * @return array
      */
     private function international(PhoneNumberInterface $to, MessageInterface $message, Config $config): array
     {
@@ -86,7 +73,7 @@ class WinicGateway extends Gateway
             'uid' => $config->get('id'),
             'pwd' => $config->get('pwd'),
             'tos' => $to->getIDDCode() . $to->getNumber(),
-            'msg' => $message->getContent(),
+            'msg' => $message->getContent($this),
             'otime' => '',
         ];
 
@@ -94,13 +81,17 @@ class WinicGateway extends Gateway
             'Content-Type' => 'application/x-www-form-urlencoded',
         ];
 
-        /** @var string $response */
+        /** @var array|string $response */
         $response = $this->post(self::INTERNATIONAL_ENDPOINT_URL, $params, $headers);
 
-        if (Str::contains($response[0], '-')) {
-            throw new GatewayErrorException($response, $response[0], $response);
+        // EasySMS unwraps XML responses into an array.
+        $value = is_array($response) ? ($response[0] ?? null) : $response;
+        $result = is_string($value) ? trim(strip_tags($value)) : '';
+
+        if ($result === '' || ! ctype_digit($result)) {
+            throw new GatewayErrorException('Winic international request failed: '.$result, 0, ['response' => $response]);
         }
 
-        return $response;
+        return ['result' => $result];
     }
 }
