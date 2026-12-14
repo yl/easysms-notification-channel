@@ -16,23 +16,23 @@ return [
         // 网关调用策略，默认：顺序调用
         'strategy' => \Overtrue\EasySms\Strategies\OrderStrategy::class,
 
-        // 默认可用的发送网关
-        'gateways' => [
-            'yunpian',
-            'errorlog',
-        ],
+        // 必须显式选择发送网关；生产环境不要用 errorlog 兜底。
+        'gateways' => array_values(array_filter(array_map('trim', explode(',', env('EASYSMS_GATEWAYS', ''))))),
     ],
 
     // 可用的网关配置
     'gateways' => [
-        // 失败日志
+        // 日志网关默认记录后抛出异常，不代表短信已送达。
         'errorlog' => [
-            'channel' => 'smslog',
+            'channel' => env('EASYSMS_LOG_CHANNEL'),
+            'log_sensitive' => env('EASYSMS_LOG_SENSITIVE', false),
+            // 仅本地开发时显式启用，表示模拟成功。
+            'dry_run' => env('EASYSMS_DRY_RUN', false),
         ],
 
         // 云片
         'yunpian' => [
-            'api_key' => 'efabf**********************20fd3',
+            'api_key' => env('EASYSMS_YUNPIAN_API_KEY', ''),
         ],
 
         // ...
