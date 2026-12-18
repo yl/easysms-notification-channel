@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.1 — 2026-12-18
+
+- Require EasySMS ^3.5.1 so Guzzle resolves to security-patched versions (^7.19.1 or ^8.8.1).
+- Run Composer security audits in every PHP / Laravel CI combination.
+- No notification API changes from 3.5.0.
+
 ## 3.5.0 — 2026-12-14
 
 This release aligns its version number with EasySMS 3.5.0 and includes breaking changes. Review the upgrade guide before updating.

@@ -2,13 +2,13 @@
 
 使用 [overtrue/easy-sms](https://github.com/overtrue/easy-sms) 发送 Laravel 消息通知。
 
-当前版本：**3.5.0**（包含破坏性变更，升级前请阅读迁移指南）。
+当前版本：**3.5.1**（从 3.5.0 之前的版本升级时，请阅读迁移指南）。
 
 ## 环境要求
 
 - PHP 8.4 或更高版本
 - Laravel 12 / 13
-- EasySMS ^3.5（当前最新稳定版 3.5.0）
+- EasySMS ^3.5.1（要求安全修补后的 Guzzle 版本）
 
 本版本提高了 PHP 和 Laravel 的最低要求，旧版 Laravel 项目请继续使用旧版扩展。现有应用升级请阅读 [迁移指南](UPGRADING.md) 和 [变更记录](CHANGELOG.md)。
 
