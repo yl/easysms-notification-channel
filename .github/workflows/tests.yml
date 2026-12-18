@@ -20,5 +20,6 @@ jobs:
       - run: composer require --dev "orchestra/testbench:^${{ matrix.laravel == '12' && '10' || '11' }}.0" --no-update
       - run: composer require "illuminate/notifications:^${{ matrix.laravel }}.0" "illuminate/support:^${{ matrix.laravel }}.0" --no-update
       - run: composer update --prefer-dist --no-interaction
+      - run: composer audit
       - run: composer validate --strict
       - run: composer test
